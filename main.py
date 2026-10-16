@@ -80,12 +80,23 @@ app.add_middleware(
 
 
 from api.routers.v1 import activity_log_routes, upload_routes, shopidconfig_routes, shop_categories_routes, shop_units_routes
+from fastapi import APIRouter
+
 app.include_router(activity_log_routes.router)
 app.include_router(upload_routes.router)
 app.include_router(shopidconfig_routes.router)
 app.include_router(shop_categories_routes.router)
 app.include_router(shop_units_routes.router)
 app.include_router(shop_ui_id_routes.router)
+
+utilities_prefix_router = APIRouter(prefix="/utilities")
+utilities_prefix_router.include_router(activity_log_routes.router)
+utilities_prefix_router.include_router(upload_routes.router)
+utilities_prefix_router.include_router(shopidconfig_routes.router)
+utilities_prefix_router.include_router(shop_categories_routes.router)
+utilities_prefix_router.include_router(shop_units_routes.router)
+utilities_prefix_router.include_router(shop_ui_id_routes.router)
+app.include_router(utilities_prefix_router)
 
 
 
