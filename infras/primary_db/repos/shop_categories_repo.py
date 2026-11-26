@@ -63,6 +63,36 @@ class ShopCategoryRepo:
         )
         return (await self.session.execute(stmt)).mappings().one_or_none()
 
+    @start_db_transaction
+    async def delete_by_id(self, id: str, shop_id: str):
+        stmt = (
+            delete(ShopCategories)
+            .where(
+                and_(
+                    ShopCategories.id == id,
+                    ShopCategories.shop_id == shop_id,
+                )
+            )
+            .returning(*self.cols)
+        )
+        return (await self.session.execute(stmt)).mappings().one_or_none()
+
+    @start_db_transaction
+    async def delete_bulk_by_ids(self, ids: List[str], shop_id: str):
+        if not ids:
+            return True
+        stmt = (
+            delete(ShopCategories)
+            .where(
+                and_(
+                    ShopCategories.id.in_(ids),
+                    ShopCategories.shop_id == shop_id,
+                )
+            )
+        )
+        await self.session.execute(stmt)
+        return True
+
     async def get(self, data: GetShopCategorySchema):
         cursor = (data.offset - 1) * data.limit
         is_active_val = data.is_active if data.is_active is not None else True
@@ -77,9 +107,31 @@ class ShopCategoryRepo:
                     ShopCategories.is_active == is_active_val
                 )
             )
-            .offset(cursor)
-            .limit(data.limit)
             .order_by(ShopCategories.is_default.desc(), ShopCategories.created_at.desc(), ShopCategories.name.asc())
+        )
+        res = (await self.session.execute(stmt)).mappings().all()
+
+        # Deduplicate by name (case-insensitive), prioritizing shop-specific categories over DEFAULT templates
+        seen_names = set()
+        unique_results = []
+        for r in res:
+            name_key = str(r["name"] or "").strip().lower()
+            if name_key and name_key not in seen_names:
+                seen_names.add(name_key)
+                unique_results.append(r)
+
+        return unique_results[cursor : cursor + data.limit] if data.limit else unique_results
+
+    async def get_by_shop_only(self, shop_id: str):
+        stmt = (
+            select(*self.cols)
+            .where(
+                and_(
+                    ShopCategories.shop_id == shop_id,
+                    ShopCategories.is_active == True
+                )
+            )
+            .order_by(ShopCategories.name.asc())
         )
         return (await self.session.execute(stmt)).mappings().all()
 

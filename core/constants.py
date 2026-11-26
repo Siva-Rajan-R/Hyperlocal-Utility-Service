@@ -224,18 +224,145 @@ SHOP_CATEGORIES_MAPPING = {
     ]
 }
 
-# Alias mapping for backwards compatibility and single-word lookup
-SHOP_CATEGORIES_MAPPING["GROCERY"] = SHOP_CATEGORIES_MAPPING["Groceries / Kirana"]
-SHOP_CATEGORIES_MAPPING["ELECTRONICS"] = SHOP_CATEGORIES_MAPPING["Electronics / Mobile"]
-SHOP_CATEGORIES_MAPPING["CLOTHING"] = SHOP_CATEGORIES_MAPPING["Fashion / Lifestyle"]
-SHOP_CATEGORIES_MAPPING["PHARMACY"] = SHOP_CATEGORIES_MAPPING["Pharmacies"]
-SHOP_CATEGORIES_MAPPING["RESTAURANT"] = SHOP_CATEGORIES_MAPPING["Food Stores"]
-SHOP_CATEGORIES_MAPPING["BAKERY"] = SHOP_CATEGORIES_MAPPING["Bakeries"]
-SHOP_CATEGORIES_MAPPING["SUPERMARKET"] = SHOP_CATEGORIES_MAPPING["Groceries / Kirana"]
-SHOP_CATEGORIES_MAPPING["GENERAL"] = [
-    {"name": "GENERAL", "description": "General products"},
-    {"name": "OTHERS", "description": "Miscellaneous products"}
-]
+# Comprehensive alias mapping for backwards compatibility, legacy codes, and search phrases
+ALIASES = {
+    # Health, Medicine, Pharmacy
+    "HEALTH": "Pharmacies",
+    "HEALTHCARE": "Pharmacies",
+    "MEDICINE": "Pharmacies",
+    "MEDICINES": "Pharmacies",
+    "PHARMACY": "Pharmacies",
+    "PHARMACIES": "Pharmacies",
+    "MEDICAL": "Pharmacies",
+    "HEALTH & BEAUTY": "Pharmacies",
+    "HEALTH & MEDICINES": "Pharmacies",
+    "PHARMACIES & HEALTHCARE": "Pharmacies",
+    "PHARMA": "Pharmacies",
+    "CLINIC": "Pharmacies",
+    "HOSPITAL": "Pharmacies",
+    "DRUG": "Pharmacies",
+    "DRUGS": "Pharmacies",
+
+    # Groceries, Kirana, Supermarket
+    "GROCERY": "Groceries / Kirana",
+    "GROCERIES": "Groceries / Kirana",
+    "KIRANA": "Groceries / Kirana",
+    "SUPERMARKET": "Groceries / Kirana",
+    "PROVISIONS": "Groceries / Kirana",
+    "GROCERIES & KIRANA": "Groceries / Kirana",
+    "GROCERIES / KIRANA": "Groceries / Kirana",
+    "GROCERIES & FOOD": "Groceries / Kirana",
+
+    # Electronics & Mobile
+    "ELECTRONICS": "Electronics / Mobile",
+    "ELECTRONIC": "Electronics / Mobile",
+    "MOBILE": "Electronics / Mobile",
+    "MOBILES": "Electronics / Mobile",
+    "ELECTRONICS & MOBILE": "Electronics / Mobile",
+    "ELECTRONICS / MOBILE": "Electronics / Mobile",
+    "COMPUTER": "Electronics / Mobile",
+    "COMPUTERS": "Electronics / Mobile",
+
+    # Fashion, Clothing, Boutiques, Textiles
+    "CLOTHING": "Fashion / Lifestyle",
+    "APPAREL": "Fashion / Lifestyle",
+    "FASHION": "Fashion / Lifestyle",
+    "LIFESTYLE": "Fashion / Lifestyle",
+    "FASHION & LIFESTYLE": "Fashion / Lifestyle",
+    "FASHION / LIFESTYLE": "Fashion / Lifestyle",
+    "CLOTHING & APPAREL": "Fashion / Lifestyle",
+    "BOUTIQUES": "Boutiques / Textiles",
+    "TEXTILES": "Boutiques / Textiles",
+    "BOUTIQUES & TEXTILES": "Boutiques / Textiles",
+    "BOUTIQUES / TEXTILES": "Boutiques / Textiles",
+
+    # Bakeries
+    "BAKERY": "Bakeries",
+    "BAKERIES": "Bakeries",
+    "CONFECTIONERY": "Bakeries",
+    "BAKERIES & CONFECTIONERY": "Bakeries",
+    "CAKES": "Bakeries",
+
+    # Food Stores & Restaurants
+    "RESTAURANT": "Food Stores",
+    "RESTAURANTS": "Food Stores",
+    "FOOD": "Food Stores",
+    "FOOD STORES": "Food Stores",
+    "FOOD STORES & RESTAURANTS": "Food Stores",
+
+    # Home Decor & Furniture
+    "HOME": "Decor / Handicrafts",
+    "FURNITURE": "Decor / Handicrafts",
+    "HOME & FURNITURE": "Decor / Handicrafts",
+    "DECOR": "Decor / Handicrafts",
+    "HANDICRAFTS": "Decor / Handicrafts",
+    "DECOR / HANDICRAFTS": "Decor / Handicrafts",
+    "HOME DECOR & HANDICRAFTS": "Decor / Handicrafts",
+
+    # Home Appliances
+    "APPLIANCES": "Home Appliances",
+    "HOME APPLIANCES": "Home Appliances",
+
+    # Footwear & Leather
+    "FOOTWEAR": "Footwear / Leather",
+    "LEATHER": "Footwear / Leather",
+    "SHOES": "Footwear / Leather",
+    "FOOTWEAR & LEATHER": "Footwear / Leather",
+    "FOOTWEAR / LEATHER": "Footwear / Leather",
+
+    # Bags & Trolleys
+    "BAGS": "Bags / Trolleys",
+    "TROLLEYS": "Bags / Trolleys",
+    "LUGGAGE": "Bags / Trolleys",
+    "BAGS & TROLLEYS": "Bags / Trolleys",
+    "BAGS / TROLLEYS": "Bags / Trolleys",
+
+    # Sports & Fitness
+    "SPORTS": "Sports / Fitness",
+    "FITNESS": "Sports / Fitness",
+    "SPORTS & FITNESS": "Sports / Fitness",
+    "SPORTS / FITNESS": "Sports / Fitness",
+    "SPORTS & OUTDOORS": "Sports / Fitness",
+
+    # Bookstores & Stationery
+    "BOOKS": "Bookstores",
+    "BOOKSTORES": "Bookstores",
+    "BOOKSTORES & STATIONERY": "Bookstores",
+    "BOOKS & STATIONERY": "Bookstores",
+    "STATIONERY": "Stationery",
+
+    # Toys & Gifts
+    "TOYS": "Toys / Gifts",
+    "GIFTS": "Toys / Gifts",
+    "TOYS & GIFTS": "Toys / Gifts",
+    "TOYS / GIFTS": "Toys / Gifts",
+
+    # Pet Shops
+    "PET": "Pet Shops",
+    "PETS": "Pet Shops",
+    "PET SHOPS": "Pet Shops",
+
+    # Homemade & Organic
+    "ORGANIC": "Homemade Organic",
+    "HOMEMADE": "Homemade Organic",
+    "HOMEMADE ORGANIC": "Homemade Organic",
+    "HOMEMADE & ORGANIC": "Homemade Organic",
+
+    # General & Other
+    "GENERAL": "GENERAL",
+    "OTHER": "GENERAL",
+    "OTHERS": "GENERAL",
+    "GENERAL RETAIL": "GENERAL",
+}
+
+for alias_key, target_key in ALIASES.items():
+    if target_key == "GENERAL":
+        SHOP_CATEGORIES_MAPPING[alias_key] = [
+            {"name": "GENERAL", "description": "General products"},
+            {"name": "OTHERS", "description": "Miscellaneous products"}
+        ]
+    elif target_key in SHOP_CATEGORIES_MAPPING:
+        SHOP_CATEGORIES_MAPPING[alias_key] = SHOP_CATEGORIES_MAPPING[target_key]
 
 # Build default categories from union of all product categories
 all_cats = []

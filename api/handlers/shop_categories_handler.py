@@ -12,12 +12,14 @@ class ShopCategoryHandler:
     async def create(self, data: CreateShopCategorySchema):
         res = await self.service.create(data=data)
         if res:
+            res_dict = dict(res) if hasattr(res, "keys") else (res.to_dict() if hasattr(res, "to_dict") else res)
             return SuccessResponseTypDict(
                 detail=BaseResponseTypDict(
                     msg="Shop category created successfully",
                     status_code=200,
                     success=True
-                )
+                ),
+                data=res_dict
             )
         raise HTTPException(
             status_code=400,
@@ -46,10 +48,11 @@ class ShopCategoryHandler:
         if res:
             return SuccessResponseTypDict(
                 detail=BaseResponseTypDict(
-                    msg="Shop category initialized successfully",
+                    msg="Shop categories synchronized successfully",
                     status_code=200,
                     success=True
-                )
+                ),
+                data=res if isinstance(res, dict) else {"status": "ok"}
             )
         raise HTTPException(
             status_code=400,

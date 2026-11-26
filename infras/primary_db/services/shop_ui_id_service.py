@@ -219,7 +219,36 @@ class ShopUiIdService:
         Atomically increments current_number and
         returns the updated configuration.
         """
-        return await self.repo.get_next_number(
+        res = await self.repo.get_next_number(
             shop_id=shop_id,
             entity_type=entity_type,
         )
+        if not res:
+            # Auto-initialize Shop UI IDs if not initialized yet for this shop
+            await self.init_ids(shop_id=shop_id)
+            res = await self.repo.get_next_number(
+                shop_id=shop_id,
+                entity_type=entity_type,
+            )
+        if not res:
+            # Create individual default UI ID on the fly if still missing
+            prefix = "GEN"
+            for item in DEFAULT_UI_IDS:
+                if item["entity_type"].upper() == entity_type.upper():
+                    prefix = item["prefix"]
+                    break
+            new_id = generate_uuid()
+            db_data = CreateShopUiIdDbSchema(
+                id=new_id,
+                shop_id=shop_id,
+                entity_type=entity_type.upper(),
+                prefix=prefix,
+                start_from=100000,
+                current_number=100000,
+            )
+            await self.repo.create(data=db_data)
+            res = await self.repo.get_next_number(
+                shop_id=shop_id,
+                entity_type=entity_type,
+            )
+        return res

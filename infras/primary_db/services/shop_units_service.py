@@ -111,7 +111,7 @@ class ShopUnitService:
         existing = await self.repo.get_by_name(shop_id=data.shop_id, name=data.name)
         if existing:
             ic(f"A unit with the name '{data.name}' already exists.")
-            return False
+            return existing
 
         unit_id = generate_uuid()
         db_data = CreateShopUnitDbSchema(
