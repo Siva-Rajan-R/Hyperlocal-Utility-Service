@@ -82,13 +82,25 @@ class ShopUnitService:
         )
 
     async def init_units(self, shop_id: str):
-        existing = await self.repo.get(GetShopUnitSchema(shop_id=shop_id, limit=1))
-        if existing:
+        if not shop_id or str(shop_id).strip() in ("", "DEFAULT", "string"):
+            return True
+
+        existing_rows = await self.repo.get_by_shop_only(shop_id=shop_id)
+        existing_names = {
+            str(r.get("name") or "").strip().lower()
+            for r in (existing_rows or [])
+            if r.get("name")
+        }
+        has_defaults = any(bool(r.get("is_default")) for r in (existing_rows or []))
+        if has_defaults and len(existing_rows) >= len(DEFAULT_UNITS):
             ic("Units already initialized for shop", shop_id)
             return True
 
         data = []
         for item in DEFAULT_UNITS:
+            item_name_lower = str(item.get("name") or "").strip().lower()
+            if item_name_lower in existing_names:
+                continue
             data.append(
                 ShopUnits(
                     id=generate_uuid(),
@@ -100,11 +112,16 @@ class ShopUnitService:
                     is_active=True,
                     sub_units=item.get("sub_units", []),
                 )
-
             )
+            existing_names.add(item_name_lower)
+
+        if not data:
+            return True
 
         res = await self.repo.create_bulk(data=data)
-        ic(res)
+        if self.session.in_transaction():
+            await self.session.commit()
+        ic(f"Initialized {len(data)} default units for shop {shop_id}", res)
         return res
 
     async def create(self, data: CreateShopUnitSchema):
@@ -212,6 +229,13 @@ class ShopUnitService:
         return res
 
     async def get(self, data: GetShopUnitSchema):
+        if data.shop_id and str(data.shop_id).strip() not in ("", "DEFAULT", "string"):
+            has_defaults = await self.repo.has_default_units(shop_id=data.shop_id)
+            if not has_defaults:
+                try:
+                    await self.init_units(shop_id=data.shop_id)
+                except Exception as e:
+                    ic(f"Lazy init_units fallback error for shop {data.shop_id}: {e}")
         return await self.repo.get(data=data)
 
     async def getby_id(self, id: str, shop_id: str):

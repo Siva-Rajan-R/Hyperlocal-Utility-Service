@@ -64,6 +64,23 @@ class ShopUnitRepo:
         )
         return (await self.session.execute(stmt)).mappings().one_or_none()
 
+    async def get_by_shop_only(self, shop_id: str):
+        stmt = select(*self.cols).where(ShopUnits.shop_id == shop_id)
+        return (await self.session.execute(stmt)).mappings().all()
+
+    async def has_default_units(self, shop_id: str) -> bool:
+        stmt = (
+            select(ShopUnits.id)
+            .where(
+                and_(
+                    ShopUnits.shop_id == shop_id,
+                    ShopUnits.is_default == True,
+                )
+            )
+            .limit(1)
+        )
+        return (await self.session.execute(stmt)).scalar_one_or_none() is not None
+
     async def get(self, data: GetShopUnitSchema):
         cursor = (data.offset - 1) * data.limit
         is_active_val = data.is_active if data.is_active is not None else True
@@ -78,11 +95,21 @@ class ShopUnitRepo:
                     ShopUnits.is_active == is_active_val
                 )
             )
-            .offset(cursor)
-            .limit(data.limit)
             .order_by(ShopUnits.is_default.desc(), ShopUnits.created_at.desc(), ShopUnits.name.asc())
         )
-        return (await self.session.execute(stmt)).mappings().all()
+        res = (await self.session.execute(stmt)).mappings().all()
+
+        # Deduplicate by name (case-insensitive), prioritizing shop-specific units over DEFAULT templates
+        seen_names = set()
+        unique_results = []
+        ordered = sorted(res, key=lambda r: 0 if r.get("shop_id") == data.shop_id else 1)
+        for r in ordered:
+            name_key = str(r.get("name") or "").strip().lower()
+            if name_key and name_key not in seen_names:
+                seen_names.add(name_key)
+                unique_results.append(r)
+
+        return unique_results[cursor:cursor + data.limit]
 
     async def getby_id(self, id: str, shop_id: str):
         stmt = (

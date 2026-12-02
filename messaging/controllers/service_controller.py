@@ -113,31 +113,35 @@ async def service_main_controller(msg:AbstractIncomingMessage):
                 response = method(data=body)
                 
             ic(response)
+            has_valid_saga = bool(saga_id and str(saga_id).strip().lower() not in ("none", ""))
             if response is not None:
                 ic(f"Successfully processed the message for entity '{entity_name}' with response: {response}")
-                await saga_repo.merge(
-                    data=response,
-                    saga_id=saga_id,
-                    service=SERVICE_NAME.lower()
-                )
+                if has_valid_saga:
+                    await saga_repo.merge(
+                        data=response,
+                        saga_id=saga_id,
+                        service=SERVICE_NAME.lower()
+                    )
 
             else:
                 ic(f"Failed to process the message for entity '{entity_name}'")
-                await saga_repo.update_status(
-                    status=SagaStatusEnum.CANCELED,
-                    saga_id=saga_id
-                )
-                await saga_repo.update_error(
-                    saga_id=saga_id,
-                    error=SagaStateErrorTypDict(
-                        code="BUSSINESS_ERROR",
-                        debug=f"Processing the message for entity '{entity_name}' failed without exceptions, {response}",
-                        user_msg="Failed to process the message due to bussiness error, please check the data and try again"
+                if has_valid_saga:
+                    await saga_repo.update_status(
+                        status=SagaStatusEnum.CANCELED,
+                        saga_id=saga_id
                     )
-                )
+                    await saga_repo.update_error(
+                        saga_id=saga_id,
+                        error=SagaStateErrorTypDict(
+                            code="BUSSINESS_ERROR",
+                            debug=f"Processing the message for entity '{entity_name}' failed without exceptions, {response}",
+                            user_msg="Failed to process the message due to bussiness error, please check the data and try again"
+                        )
+                    )
                 
 
-            await session.commit()
+            if has_valid_saga:
+                await session.commit()
 
 
             return 
@@ -146,21 +150,20 @@ async def service_main_controller(msg:AbstractIncomingMessage):
         except Exception as e:
             debug_msg=e
             ic(f"An error occurred while processing the message: {e}")
-            await saga_repo.update_status(
-                    status=SagaStatusEnum.CANCELED,
-                    saga_id=saga_id
+            if saga_id and str(saga_id).strip().lower() not in ("none", ""):
+                await saga_repo.update_status(
+                        status=SagaStatusEnum.CANCELED,
+                        saga_id=saga_id
+                    )
+                await saga_repo.update_error(
+                    saga_id=saga_id,
+                    error=SagaStateErrorTypDict(
+                        code="FATAL_ERROR",
+                        debug=f"Processing the message for entity '{entity_name}' failed with exceptions, {debug_msg}",
+                        user_msg="Failed to process the message due to fatal error, please check the data and try again"
+                    )
                 )
-            await saga_repo.update_error(
-                saga_id=saga_id,
-                error=SagaStateErrorTypDict(
-                    code="FATAL_ERROR",
-                    debug=f"Processing the message for entity '{entity_name}' failed with exceptions, {debug_msg}",
-                    user_msg="Failed to process the message due to fatal error, please check the data and try again"
-                )
-            )
-            
-
-            await session.commit()
+                await session.commit()
 
             return False
         
