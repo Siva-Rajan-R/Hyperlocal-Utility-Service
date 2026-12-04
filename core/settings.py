@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic_settings import BaseSettings
 from hyperlocal_platform.core.enums.environment_enum import EnvironmentEnum
 from .constants import ENV_PREFIX
@@ -12,6 +13,7 @@ class InventorySettings(BaseSettings):
     MINIO_ACCESS_KEY:str
     MINIO_SECRET_KEY:str
     MINIO_SECURE:bool = True
+    MINIO_PUBLIC_URL:Optional[str] = None
     RABBITMQ_HOST:str
     RABBITMQ_PORT:int
     RABBITMQ_LOGIN:str

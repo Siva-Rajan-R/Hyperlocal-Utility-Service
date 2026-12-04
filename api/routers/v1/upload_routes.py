@@ -1,13 +1,43 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException,Query
-from typing import List
+from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Request, Response
+from typing import List, Optional, Tuple
+from urllib.parse import urlparse, unquote
+import mimetypes
 from icecream import ic
 from integrations.minio_client import upload_file_to_minio
 from hyperlocal_platform.core.utils.uuid_generator import generate_uuid
 from hyperlocal_platform.core.models.req_res_models import SuccessResponseTypDict, BaseResponseTypDict, ErrorResponseTypDict
-from core.services.upload_service import upload_assets,delete_assets
+from core.services.upload_service import upload_assets, delete_assets, get_asset
 from core.constants import MAX_FILE_SIZE,ALLOWED_EXTENSIONS
 from core.utils.filename_generator import generate_unq_filename
 from pydantic import BaseModel
+
+
+def _resolve_public_base_url(request: Request) -> Optional[str]:
+    explicit = request.headers.get("x-backend-base-url")
+    if explicit and explicit.strip():
+        return explicit.strip().rstrip("/")
+    fwd_host = request.headers.get("x-forwarded-host")
+    if fwd_host and fwd_host.strip():
+        fwd_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+        fwd_prefix = request.headers.get("x-forwarded-prefix") or "/api"
+        prefix = "/" + fwd_prefix.strip("/") if fwd_prefix.strip("/") else ""
+        return f"{fwd_proto}://{fwd_host.split(',')[0].strip()}{prefix}"
+    return None
+
+
+def _extract_bucket_and_filename(url: str) -> Tuple[str, str]:
+    parsed = urlparse(url)
+    path = unquote(parsed.path).lstrip("/")
+    marker = "upload/assets/"
+    if marker in path:
+        tail = path.split(marker, 1)[1]
+        parts = tail.split("/", 1)
+        if len(parts) == 2 and parts[0] and parts[1]:
+            return parts[0], parts[1]
+    parts = path.split("/", 1)
+    if len(parts) == 2 and parts[0] and parts[1]:
+        return parts[0], parts[1]
+    return "inventoryassets", path.split("/")[-1]
 
 
 router = APIRouter(
@@ -16,7 +46,7 @@ router = APIRouter(
 )
 
 @router.post('/assets')
-async def upload_images(files: List[UploadFile] = File(...)):
+async def upload_images(request: Request, files: List[UploadFile] = File(...)):
     if len(files) > 4:
         raise HTTPException(
             status_code=400,
@@ -56,15 +86,22 @@ async def upload_images(files: List[UploadFile] = File(...)):
             )
             
         # Generate a unique filename using UUID and original extension
-        ext = file.filename.split('.')[-1] if '.' in file.filename else ''
+        ext = file.filename.rsplit('.', 1)[-1] if (file.filename and '.' in file.filename) else ''
+        if not ext and file.content_type:
+            guessed = mimetypes.guess_extension(file.content_type) or ""
+            ext = guessed.lstrip(".")
+            if ext == "jpe":
+                ext = "jpg"
         unique_filename = generate_unq_filename(extenstion=ext)
+        public_base_url = _resolve_public_base_url(request)
         
         try:
             url = upload_assets(
                 file_data=file_bytes,
                 bucket_name="inventoryassets",
                 file_name=unique_filename,
-                content_type=file.content_type
+                content_type=file.content_type,
+                public_base_url=public_base_url,
             )
 
             uploaded_urls.append(url)
@@ -91,20 +128,41 @@ async def upload_images(files: List[UploadFile] = File(...)):
     )
 
 
+@router.api_route('/assets/{bucket_name}/{file_name:path}', methods=["GET", "HEAD"])
+async def serve_asset(bucket_name: str, file_name: str):
+    if not bucket_name or not file_name or ".." in bucket_name or ".." in file_name or "/" in bucket_name:
+        raise HTTPException(status_code=400, detail="Invalid asset path")
+    try:
+        data, content_type = get_asset(bucket_name=bucket_name, file_name=file_name)
+        return Response(
+            content=data,
+            media_type=content_type,
+            headers={"Cache-Control": "public, max-age=31536000, immutable"},
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    except Exception as e:
+        ic(f"Error reading asset {bucket_name}/{file_name}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to retrieve asset")
+
+
 # class DeleteAssetsSchema(BaseModel):
 #     urls: List[str]
 
 @router.delete('/assets')
 async def delete_image(urls:List[str]=Query(...)):
-    # Extract filename from url
+    # Extract bucket and filename from url cleanly for both direct MinIO and proxy URLs
     try:
-        filenames = []
+        by_bucket: dict[str, list[str]] = {}
         for url in urls:
-            filenames.append(url.split('/')[-1])
-        ic(filenames)
-        bucket_name=urls[0].split('/')[3]
-        ic(bucket_name)
-        success = delete_assets(file_names=filenames,bucket_name=bucket_name)
+            b_name, f_name = _extract_bucket_and_filename(url)
+            by_bucket.setdefault(b_name, []).append(f_name)
+        ic(by_bucket)
+        success = True
+        for b_name, filenames in by_bucket.items():
+            res = delete_assets(file_names=filenames, bucket_name=b_name)
+            if res is False:
+                success = False
         
         if success:
             return SuccessResponseTypDict(
