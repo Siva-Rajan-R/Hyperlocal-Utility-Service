@@ -11,7 +11,7 @@ BASE=declarative_base()
 
 AsyncUtilisLocalSession=async_sessionmaker(ENGINE,class_=AsyncSession,expire_on_commit=False)
 
-from .models import shop_categories, shop_units
+from .models import shop_categories, shop_units, uploaded_asset
 
 async def init_utilis_pg_db():
     try:

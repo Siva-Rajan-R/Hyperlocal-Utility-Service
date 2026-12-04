@@ -6,7 +6,14 @@ from icecream import ic
 from integrations.minio_client import upload_file_to_minio
 from hyperlocal_platform.core.utils.uuid_generator import generate_uuid
 from hyperlocal_platform.core.models.req_res_models import SuccessResponseTypDict, BaseResponseTypDict, ErrorResponseTypDict
-from core.services.upload_service import upload_assets, delete_assets, get_asset
+from core.services.upload_service import (
+    upload_assets,
+    delete_assets,
+    get_asset,
+    upload_assets_async,
+    get_asset_async,
+    delete_assets_async,
+)
 from core.constants import MAX_FILE_SIZE,ALLOWED_EXTENSIONS
 from core.utils.filename_generator import generate_unq_filename
 from pydantic import BaseModel
@@ -61,12 +68,13 @@ async def upload_images(request: Request, files: List[UploadFile] = File(...)):
     uploaded_urls = []
     
     for file in files:
-        if file.content_type not in ALLOWED_EXTENSIONS:
+        ctype = (file.content_type or "application/octet-stream").lower()
+        if ctype not in ALLOWED_EXTENSIONS and not ctype.startswith("image/"):
             raise HTTPException(
                 status_code=400,
                 detail=ErrorResponseTypDict(
                     msg="Upload Error",
-                    description=f"File type {file.content_type} not allowed. Only JPEG, PNG, and WebP are supported.",
+                    description=f"File type {file.content_type} not allowed. Only image, CSV, and Excel files are supported.",
                     success=False,
                     status_code=400
                 )
@@ -96,11 +104,11 @@ async def upload_images(request: Request, files: List[UploadFile] = File(...)):
         public_base_url = _resolve_public_base_url(request)
         
         try:
-            url = upload_assets(
+            url = await upload_assets_async(
                 file_data=file_bytes,
                 bucket_name="inventoryassets",
                 file_name=unique_filename,
-                content_type=file.content_type,
+                content_type=file.content_type or "application/octet-stream",
                 public_base_url=public_base_url,
             )
 
@@ -112,7 +120,7 @@ async def upload_images(request: Request, files: List[UploadFile] = File(...)):
                 status_code=500,
                 detail=ErrorResponseTypDict(
                     msg="Upload Error",
-                    description="Failed to upload one or more files to storage.",
+                    description=f"Failed to upload '{file.filename}' to storage: {e}",
                     success=False,
                     status_code=500
                 )
@@ -133,7 +141,7 @@ async def serve_asset(bucket_name: str, file_name: str):
     if not bucket_name or not file_name or ".." in bucket_name or ".." in file_name or "/" in bucket_name:
         raise HTTPException(status_code=400, detail="Invalid asset path")
     try:
-        data, content_type = get_asset(bucket_name=bucket_name, file_name=file_name)
+        data, content_type = await get_asset_async(bucket_name=bucket_name, file_name=file_name)
         return Response(
             content=data,
             media_type=content_type,
@@ -160,7 +168,7 @@ async def delete_image(urls:List[str]=Query(...)):
         ic(by_bucket)
         success = True
         for b_name, filenames in by_bucket.items():
-            res = delete_assets(file_names=filenames, bucket_name=b_name)
+            res = await delete_assets_async(file_names=filenames, bucket_name=b_name)
             if res is False:
                 success = False
         
